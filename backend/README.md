@@ -65,6 +65,12 @@ $env:TEST_DB_URL = 'jdbc:postgresql://localhost:5432/vacatime_test'
 .\gradlew.bat postgresTest
 ```
 
+Задержку одного запроса можно измерить скриптом `scripts/benchmark.sh` (p50 и p95 по 100 запросам):
+
+```sh
+VACATIME_ACCESS_TOKEN='<access token>' scripts/benchmark.sh /api/analytics/summary
+```
+
 Тесты покрывают JWT, refresh/logout, блокировку входа, временные пароли,
 права доступа, CRUD, бизнес-правила, фильтры, optimistic locking, заметки,
 массовые операции, CSV и аудит.

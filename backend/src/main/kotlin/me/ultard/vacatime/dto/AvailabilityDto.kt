@@ -32,4 +32,19 @@ data class ShiftDayAvailabilityDto(
     val forecastAvailable: Int?,
     val confirmedShortage: Boolean?,
     val forecastShortage: Boolean?,
+) {
+    companion object {
+        fun unplanned(date: LocalDate) =
+            ShiftDayAvailabilityDto(date, false, null, null, null, null, null, null, null, null)
+    }
+}
+
+/** A planned shift that would fall below [minimumStaff] if a vacation were approved. */
+data class StaffingShortageDto(
+    val date: LocalDate,
+    val departmentName: String,
+    val shiftName: String,
+    val minimumStaff: Int,
+    val availableBefore: Int,
+    val availableAfter: Int,
 )

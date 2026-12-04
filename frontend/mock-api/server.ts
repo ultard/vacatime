@@ -290,11 +290,23 @@ route('POST', '/api/auth/change-password', (ctx) => {
 const findVacation = (id: string) => state.vacations.find((v) => v.id === id) ?? notFound('Vacation');
 route('GET', '/api/vacations', ({ query }) => {
 	const sort = query.get('sort') ?? 'createdAt';
-	if (!['createdAt', 'startDate', 'daysCount'].includes(sort)) fail(400, 'VALIDATION_ERROR', 'Invalid pagination or vacation sort field');
+	const sortKeys: Record<string, (v: (typeof state.vacations)[number]) => string | number> = {
+		createdAt: (v) => v.createdAt,
+		startDate: (v) => v.startDate,
+		daysCount: (v) => v.daysCount,
+		title: (v) => v.title,
+		vacationNumber: (v) => v.vacationNumber,
+		employee: (v) => state.users.find((u) => u.id === v.employeeId)!.fullName,
+		vacationType: (v) => state.types.find((t) => t.id === v.vacationTypeId)!.name,
+		status: (v) => v.status,
+		priority: (v) => v.priority
+	};
+	if (!Object.hasOwn(sortKeys, sort)) fail(400, 'VALIDATION_ERROR', 'Invalid pagination or vacation sort field');
+	const getKey = sortKeys[sort];
 	const dir = query.get('direction') === 'ASC' ? 1 : -1;
 	const list = filterVacations(query).sort((a, b) => {
-		const av = a[sort as 'startDate'];
-		const bv = b[sort as 'startDate'];
+		const av = getKey(a);
+		const bv = getKey(b);
 		return (av < bv ? -1 : av > bv ? 1 : a.id.localeCompare(b.id)) * dir;
 	});
 	const result = page(list, Number(query.get('page') ?? 0), Number(query.get('size') ?? 20));

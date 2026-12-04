@@ -41,6 +41,8 @@
 	"av_presets_month": "Month",
 	"av_presets_quarter": "Quarter",
 	"av_range_hint": "From today, at most 365 days",
+	"av_shift_back": "Shift period back",
+	"av_shift_forward": "Shift period forward",
 	"av_shortages": "Shortage days",
 	"av_subtitle": "Forecast per shift accounting for approved and pending vacations",
 	"av_title": "Staff availability",

@@ -2,12 +2,15 @@
 	import type { SvelteSet } from 'svelte/reactivity';
 	import Flame from '@lucide/svelte/icons/flame';
 	import Archive from '@lucide/svelte/icons/archive';
+	import ArrowDown from '@lucide/svelte/icons/arrow-down';
+	import ArrowUp from '@lucide/svelte/icons/arrow-up';
+	import ArrowUpDown from '@lucide/svelte/icons/arrow-up-down';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import StatusBadge from '#lib/components/app/status-badge.svelte';
 	import PriorityBadge from '#lib/components/app/priority-badge.svelte';
 	import UserAvatar from '#lib/components/app/user-avatar.svelte';
-	import type { VacationDto } from '#lib/api/types.ts';
+	import type { VacationDto, VacationSort } from '#lib/api/types.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { formatRange } from '#lib/utils/date.ts';
 
@@ -15,16 +18,50 @@
 		vacations,
 		selected,
 		selectable,
-		onopen
+		sort,
+		direction,
+		onopen,
+		onsort
 	}: {
 		vacations: VacationDto[];
 		selected: SvelteSet<string>;
 		selectable: boolean;
+		sort: VacationSort;
+		direction: 'ASC' | 'DESC';
 		onopen: (vacation: VacationDto, event: MouseEvent) => void;
+		onsort: (sort: VacationSort, direction: 'ASC' | 'DESC') => void;
 	} = $props();
 
 	const allSelected = $derived(vacations.length > 0 && vacations.every((v) => selected.has(v.id)));
 	const someSelected = $derived(!allSelected && vacations.some((v) => selected.has(v.id)));
+
+	/** Direction a column sorts in on its first click: dates and counts newest or largest first, text A to Z. */
+	const FIRST_DIRECTION: Record<VacationSort, 'ASC' | 'DESC'> = {
+		createdAt: 'DESC',
+		startDate: 'DESC',
+		daysCount: 'DESC',
+		title: 'ASC',
+		vacationNumber: 'ASC',
+		employee: 'ASC',
+		vacationType: 'ASC',
+		status: 'ASC',
+		priority: 'ASC'
+	};
+
+	function sortBy(field: VacationSort) {
+		if (field !== sort) onsort(field, FIRST_DIRECTION[field]);
+		else onsort(field, direction === 'ASC' ? 'DESC' : 'ASC');
+	}
+
+	function sortIcon(field: VacationSort) {
+		if (field !== sort) return ArrowUpDown;
+		return direction === 'ASC' ? ArrowUp : ArrowDown;
+	}
+
+	function ariaSort(field: VacationSort) {
+		if (field !== sort) return 'none';
+		return direction === 'ASC' ? 'ascending' : 'descending';
+	}
 
 	function toggleAll(checked: boolean) {
 		for (const v of vacations) {
@@ -33,6 +70,20 @@
 		}
 	}
 </script>
+
+{#snippet sortHead(field: VacationSort, label: string, className?: string)}
+	{@const Icon = sortIcon(field)}
+	<Table.Head class={className} aria-sort={ariaSort(field)}>
+		<button
+			type="button"
+			class="hover:text-primary inline-flex items-center gap-1"
+			onclick={() => sortBy(field)}
+		>
+			{label}
+			<Icon class="size-3.5 opacity-60" aria-hidden="true" />
+		</button>
+	</Table.Head>
+{/snippet}
 
 <div class="@container overflow-hidden rounded-xl border">
 	<Table.Root>
@@ -48,12 +99,12 @@
 						/>
 					</Table.Head>
 				{/if}
-				<Table.Head>{m.vac_col_vacation()}</Table.Head>
-				<Table.Head class="hidden @2xl:table-cell">{m.vac_col_employee()}</Table.Head>
-				<Table.Head class="hidden @4xl:table-cell">{m.vac_col_type()}</Table.Head>
-				<Table.Head>{m.vac_col_dates()}</Table.Head>
-				<Table.Head>{m.vac_col_status()}</Table.Head>
-				<Table.Head class="hidden @3xl:table-cell">{m.vac_col_priority()}</Table.Head>
+				{@render sortHead('title', m.vac_col_vacation())}
+				{@render sortHead('employee', m.vac_col_employee(), 'hidden @2xl:table-cell')}
+				{@render sortHead('vacationType', m.vac_col_type(), 'hidden @4xl:table-cell')}
+				{@render sortHead('startDate', m.vac_col_dates())}
+				{@render sortHead('status', m.vac_col_status())}
+				{@render sortHead('priority', m.vac_col_priority(), 'hidden @3xl:table-cell')}
 				<Table.Head class="hidden @5xl:table-cell">{m.vac_col_tags()}</Table.Head>
 			</Table.Row>
 		</Table.Header>

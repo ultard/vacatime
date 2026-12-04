@@ -1,5 +1,3 @@
-UPDATE users SET password_hash = '$2a$10$8wMQ7hBWJD7Ogo9Dy5W5BeL9DiU2DTNNGbwSSHmi.fTWiAYXbBx1.', must_change_password = true;
-
 ALTER TABLE user_roles ADD CONSTRAINT ck_user_role CHECK (role IN ('VIEWER', 'EDITOR', 'ADMIN'));
 ALTER TABLE vacations ADD CONSTRAINT ck_vacation_status CHECK (status IN ('DRAFT', 'PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'));
 ALTER TABLE vacations ADD CONSTRAINT ck_vacation_priority CHECK (priority IN ('LOW', 'NORMAL', 'HIGH'));
@@ -273,3 +271,5 @@ INSERT INTO audit_log(id, user_id, event_type, entity_type, entity_id, correlati
     ('80000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001', 'APPROVE', 'VACATION', '20000000-0000-0000-0000-000000000003', 'demo-seed-002', 'Approved vacation VAC-DEMO-003', CURRENT_TIMESTAMP),
     ('80000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000001', 'CREATE', 'DEPARTMENT', '40000000-0000-0000-0000-000000000001', 'demo-seed-003', 'Created Operations department', CURRENT_TIMESTAMP),
     ('80000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-000000000001', 'REPLACE', 'SHIFT_PLAN', NULL, 'demo-seed-004', 'Replaced shift plans for 2 date(s)', CURRENT_TIMESTAMP);
+
+UPDATE users SET password_hash = '$2a$10$8wMQ7hBWJD7Ogo9Dy5W5BeL9DiU2DTNNGbwSSHmi.fTWiAYXbBx1.', must_change_password = true;

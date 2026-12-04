@@ -109,7 +109,15 @@
 		{:else}
 			<div class="grid gap-3 transition-opacity" class:opacity-60={query.loading}>
 				<p class="text-muted-foreground text-sm tabular-nums">{m.vac_total({ count: result.totalElements })}</p>
-				<VacationTable vacations={remember(result.content)} {selected} selectable={user().canEdit} onopen={open} />
+				<VacationTable
+					vacations={remember(result.content)}
+					{selected}
+					selectable={user().canEdit}
+					sort={filters.sort}
+					direction={filters.direction}
+					onopen={open}
+					onsort={(sort, direction) => update({ sort, direction })}
+				/>
 				<Pager
 					page={result.page}
 					totalPages={result.totalPages}

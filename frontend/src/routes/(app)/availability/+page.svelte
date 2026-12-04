@@ -2,6 +2,9 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import Building from '@lucide/svelte/icons/building-2';
+	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
@@ -13,7 +16,7 @@
 	import { getAvailability } from '#lib/remote/analytics.remote.ts';
 	import { listDepartments } from '#lib/remote/dictionaries.remote.ts';
 	import { m } from '#lib/paraglide/messages.js';
-	import { addDays, formatDate, todayIso } from '#lib/utils/date.ts';
+	import { addDays, formatDate, inclusiveDays, todayIso } from '#lib/utils/date.ts';
 	import { clampRange } from '#lib/utils/availability.ts';
 
 	const today = todayIso();
@@ -39,6 +42,15 @@
 		{ label: m.av_presets_quarter, days: 89 }
 	];
 	let departmentValue = $derived(departmentId ?? '');
+	const canShiftBack = $derived(params.from > today);
+
+	/** Move the period by its own length. Going back stops at today. */
+	function shift(direction: -1 | 1) {
+		const span = inclusiveDays(params.from, params.to);
+		const shiftedFrom = addDays(params.from, direction * span);
+		const from = shiftedFrom > today ? shiftedFrom : today;
+		update({ from, to: addDays(from, span - 1) });
+	}
 </script>
 
 <svelte:head><title>{m.av_title()} · {m.app_name()}</title></svelte:head>
@@ -53,9 +65,15 @@
 		<div class="grid gap-1.5">
 			<Label for="av-from">{m.av_period()}</Label>
 			<div class="flex items-center gap-1">
+				<Button variant="outline" size="icon" aria-label={m.av_shift_back()} disabled={!canShiftBack} onclick={() => shift(-1)}>
+					<ChevronLeft />
+				</Button>
 				<Input id="av-from" type="date" class="w-40" min={today} value={params.from} onchange={(e) => update({ from: e.currentTarget.value })} />
 				<span class="text-muted-foreground">–</span>
 				<Input type="date" class="w-40" min={params.from} max={addDays(params.from, 365)} value={params.to} onchange={(e) => update({ to: e.currentTarget.value })} aria-label={m.date_to()} />
+				<Button variant="outline" size="icon" aria-label={m.av_shift_forward()} onclick={() => shift(1)}>
+					<ChevronRight />
+				</Button>
 			</div>
 		</div>
 		<div class="flex gap-1">

@@ -41,6 +41,8 @@
 	"av_presets_month": "Month",
 	"av_presets_quarter": "Quarter",
 	"av_range_hint": "From today, at most 365 days",
+	"av_shift_back": "Shift period back",
+	"av_shift_forward": "Shift period forward",
 	"av_shortages": "Shortage days",
 	"av_subtitle": "Forecast per shift accounting for approved and pending vacations",
 	"av_title": "Staff availability",
@@ -520,5 +522,9 @@
 	"vf_type_inactive": "(disabled)",
 	"vf_urgent": "Urgent vacation",
 	"vf_urgent_hint": "Urgent vacations get high priority",
-	"yes": "Yes"
+	"yes": "Yes",
+	"vd_shortage_title": "Shifts will fall below minimum",
+	"vd_shortage_description": "Approving this vacation leaves fewer people than the minimum. {shifts}.",
+	"vd_shortage_shift": "{date}, {department} / {shift}: {available} of {minimum}",
+	"vd_approve_anyway": "Approve anyway"
 }

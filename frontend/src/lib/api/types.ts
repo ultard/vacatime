@@ -20,7 +20,17 @@ export type BulkOperation = (typeof BULK_OPERATIONS)[number];
 export const IMPORT_MODES = ['CREATE_ONLY', 'UPSERT_BY_VACATION_NUMBER'] as const;
 export type ImportMode = (typeof IMPORT_MODES)[number];
 
-export const VACATION_SORTS = ['createdAt', 'startDate', 'daysCount'] as const;
+export const VACATION_SORTS = [
+	'createdAt',
+	'startDate',
+	'daysCount',
+	'title',
+	'vacationNumber',
+	'employee',
+	'vacationType',
+	'status',
+	'priority'
+] as const;
 export type VacationSort = (typeof VACATION_SORTS)[number];
 
 export const AUDIT_SORTS = ['createdAt', 'eventType', 'entityType'] as const;
@@ -164,6 +174,16 @@ export interface ShiftDayAvailabilityDto {
 	forecastAvailable: number | null;
 	confirmedShortage: boolean | null;
 	forecastShortage: boolean | null;
+}
+
+/** A planned shift that would fall below its minimum staff if a vacation were approved. */
+export interface StaffingShortageDto {
+	date: string;
+	departmentName: string;
+	shiftName: string;
+	minimumStaff: number;
+	availableBefore: number;
+	availableAfter: number;
 }
 
 export interface ShiftAvailabilityDto {

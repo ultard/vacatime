@@ -54,5 +54,14 @@ class AnalyticsIntegrationTest : ApiIntegrationTest() {
             (before.byStatus[urgent.status.name] ?: 0L) + 2,
             after.byStatus[urgent.status.name],
         )
+        assertEquals(
+            (before.byVacationType[urgent.vacationType.name] ?: 0L) + 2,
+            after.byVacationType[urgent.vacationType.name],
+        )
+
+        val expectedAverage =
+            (before.averageDaysCount * before.totalCount + urgent.daysCount * 2) / after.totalCount
+
+        assertEquals(expectedAverage, after.averageDaysCount, 1e-9)
     }
 }

@@ -9,5 +9,5 @@ services:
 
 networks:
   backend:
-    name: backend_default
+    name: vacatime_default
     external: true

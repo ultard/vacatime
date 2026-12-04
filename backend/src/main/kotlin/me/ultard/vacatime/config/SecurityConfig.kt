@@ -53,6 +53,7 @@ class SecurityConfig(
                         "/api/auth/change-password",
                         "/api/auth/logout",
                     ).authenticated()
+                it.requestMatchers("/error").permitAll()
                 it.requestMatchers("/actuator/health").permitAll()
                 it.requestMatchers("/actuator/**").hasRole("ADMIN")
                 it.anyRequest().access { authentication, _ ->

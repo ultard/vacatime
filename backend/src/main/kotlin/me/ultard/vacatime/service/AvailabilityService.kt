@@ -9,6 +9,7 @@ import me.ultard.vacatime.dto.AvailabilityDto
 import me.ultard.vacatime.dto.DepartmentAvailabilityDto
 import me.ultard.vacatime.dto.ShiftAvailabilityDto
 import me.ultard.vacatime.dto.ShiftDayAvailabilityDto
+import me.ultard.vacatime.dto.StaffingShortageDto
 import me.ultard.vacatime.error.NotFoundException
 import me.ultard.vacatime.error.ValidationException
 import me.ultard.vacatime.repository.DepartmentRepository
@@ -82,6 +83,62 @@ class AvailabilityService(
         return AvailabilityDto(from, to, result)
     }
 
+    /**
+     * Planned shifts that would fall below their minimum staff if [vacationId] were approved.
+     * Only today and later dates are checked: past plans can no longer be staffed differently.
+     */
+    fun approvalImpact(vacationId: UUID): List<StaffingShortageDto> {
+        val vacation =
+            vacationRepository.findById(vacationId).orElse(null)
+                ?: throw NotFoundException("Vacation not found")
+        val employeeId = requireNotNull(vacation.employee).id
+        val from = maxOf(vacation.startDate, LocalDate.now())
+
+        if (from.isAfter(vacation.endDate)) return emptyList()
+
+        val plans =
+            shiftPlanRepository
+                .findAvailabilityPlans(from, vacation.endDate, null)
+                .filter { employeeId in it.assignedEmployeeIds() }
+
+        if (plans.isEmpty()) return emptyList()
+
+        val otherApprovedByEmployee =
+            vacationRepository
+                .findAvailabilityVacations(
+                    plans.flatMap { it.assignedEmployeeIds() }.toSet(),
+                    setOf(VacationStatus.APPROVED),
+                    from,
+                    vacation.endDate,
+                ).filter { it.id != vacation.id }
+                .groupBy { requireNotNull(it.employee).id }
+
+        return plans.mapNotNull { plan ->
+            val employees = plan.assignedEmployeeIds()
+            val absent =
+                employees.absentOn(
+                    plan.workDate,
+                    VacationStatus.APPROVED,
+                    otherApprovedByEmployee,
+                )
+            val availableBefore = employees.size - absent.size
+            val availableAfter = availableBefore - 1
+
+            if (availableAfter >= plan.minimumStaff) return@mapNotNull null
+
+            val shift = requireNotNull(plan.shift)
+
+            StaffingShortageDto(
+                date = plan.workDate,
+                departmentName = requireNotNull(shift.department).name,
+                shiftName = shift.name,
+                minimumStaff = plan.minimumStaff,
+                availableBefore = availableBefore,
+                availableAfter = availableAfter,
+            )
+        }
+    }
+
     private fun validateRange(
         from: LocalDate,
         to: LocalDate,
@@ -105,67 +162,69 @@ private fun Department.toAvailabilityDto(
     name = name,
     shifts =
         shifts.map { shift ->
-            val shiftId = shift.id
             ShiftAvailabilityDto(
-                id = shiftId,
+                id = shift.id,
                 name = shift.name,
                 days =
                     dates.map { date ->
-                        val plan = plansByKey[shiftId to date]
-                        if (plan == null) {
-                            ShiftDayAvailabilityDto(
-                                date,
-                                false,
-                                null,
-                                null,
-                                null,
-                                null,
-                                null,
-                                null,
-                                null,
-                                null,
-                            )
-                        } else {
-                            val employees =
-                                plan.assignments
-                                    .mapNotNull { it.employee?.id }
-                                    .toSet()
-                            val approvedEmployees =
-                                employees.filterTo(mutableSetOf()) { employeeId ->
-                                    vacationsByEmployee[employeeId].orEmpty().any {
-                                        it.status == VacationStatus.APPROVED &&
-                                            it.startDate <= date &&
-                                            it.endDate >= date
-                                    }
-                                }
-                            val pendingEmployees =
-                                employees.filterTo(mutableSetOf()) { employeeId ->
-                                    employeeId !in approvedEmployees &&
-                                        vacationsByEmployee[employeeId].orEmpty().any {
-                                            it.status == VacationStatus.PENDING &&
-                                                it.startDate <= date &&
-                                                it.endDate >= date
-                                        }
-                                }
-                            val approved = approvedEmployees.size
-                            val pending = pendingEmployees.size
-                            val scheduled = employees.size
-                            val availableAfterApproved = scheduled - approved
-                            val forecastAvailable = availableAfterApproved - pending
-                            ShiftDayAvailabilityDto(
-                                date = date,
-                                planned = true,
-                                minimumStaff = plan.minimumStaff,
-                                scheduledStaff = scheduled,
-                                approvedAbsent = approved,
-                                pendingAbsent = pending,
-                                availableAfterApproved = availableAfterApproved,
-                                forecastAvailable = forecastAvailable,
-                                confirmedShortage = availableAfterApproved < plan.minimumStaff,
-                                forecastShortage = forecastAvailable < plan.minimumStaff,
-                            )
-                        }
+                        val plan =
+                            plansByKey[shift.id to date]
+                                ?: return@map ShiftDayAvailabilityDto.unplanned(date)
+
+                        plan.toDayAvailability(vacationsByEmployee)
                     },
             )
         },
 )
+
+private fun ShiftPlan.toDayAvailability(
+    vacationsByEmployee: Map<UUID, List<Vacation>>,
+): ShiftDayAvailabilityDto {
+    val employees = assignedEmployeeIds()
+    val approvedEmployees =
+        employees.absentOn(
+            workDate,
+            VacationStatus.APPROVED,
+            vacationsByEmployee,
+        )
+    val pendingEmployees =
+        (employees - approvedEmployees).absentOn(
+            workDate,
+            VacationStatus.PENDING,
+            vacationsByEmployee,
+        )
+
+    val availableAfterApproved = employees.size - approvedEmployees.size
+    val forecastAvailable = availableAfterApproved - pendingEmployees.size
+
+    return ShiftDayAvailabilityDto(
+        date = workDate,
+        planned = true,
+        minimumStaff = minimumStaff,
+        scheduledStaff = employees.size,
+        approvedAbsent = approvedEmployees.size,
+        pendingAbsent = pendingEmployees.size,
+        availableAfterApproved = availableAfterApproved,
+        forecastAvailable = forecastAvailable,
+        confirmedShortage = availableAfterApproved < minimumStaff,
+        forecastShortage = forecastAvailable < minimumStaff,
+    )
+}
+
+private fun ShiftPlan.assignedEmployeeIds(): Set<UUID> =
+    assignments
+        .mapNotNull {
+            it.employee?.id
+        }.toSet()
+
+/** Employees from this set who have a vacation with [status] covering [date]. */
+private fun Set<UUID>.absentOn(
+    date: LocalDate,
+    status: VacationStatus,
+    vacationsByEmployee: Map<UUID, List<Vacation>>,
+): Set<UUID> =
+    filterTo(mutableSetOf()) { employeeId ->
+        vacationsByEmployee[employeeId].orEmpty().any {
+            it.status == status && it.startDate <= date && it.endDate >= date
+        }
+    }

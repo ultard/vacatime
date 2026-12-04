@@ -33,6 +33,19 @@ class VacationService(
     private val vacationTypeRepository: VacationTypeRepository,
     private val auditService: AuditService,
 ) {
+    private val sortPaths =
+        mapOf(
+            "createdAt" to "createdAt",
+            "startDate" to "startDate",
+            "daysCount" to "daysCount",
+            "title" to "title",
+            "vacationNumber" to "vacationNumber",
+            "employee" to "employee.fullName",
+            "vacationType" to "vacationType.name",
+            "status" to "status",
+            "priority" to "priority",
+        )
+
     fun list(
         filter: VacationFilter,
         page: Int,
@@ -40,14 +53,14 @@ class VacationService(
         sort: String,
         direction: Sort.Direction,
     ): PageResponse<VacationDto> {
-        if (page < 0 || size <= 0 || sort !in setOf("createdAt", "startDate", "daysCount")) {
+        if (page < 0 || size <= 0 || sort !in sortPaths) {
             throw ValidationException("Invalid pagination or vacation sort field")
         }
         val pageable =
             PageRequest.of(
                 page,
                 size.coerceAtMost(100),
-                Sort.by(direction, sort).and(Sort.by("id")),
+                Sort.by(direction, sortPaths.getValue(sort)).and(Sort.by("id")),
             )
         val result = vacationRepository.findAll(VacationSpecifications.matching(filter), pageable)
         return PageResponse(

@@ -5,6 +5,7 @@ import type {
 	BulkResult,
 	NoteDto,
 	PageResponse,
+	StaffingShortageDto,
 	VacationDto,
 	VacationRequest
 } from '#lib/api/types.ts';
@@ -44,6 +45,10 @@ export const searchVacations = query(z.string().trim().min(1).max(200), async (s
 });
 
 export const getVacation = query(uuid, (id) => api.get<VacationDto>(`/api/vacations/${id}`));
+
+export const getStaffingImpact = query(uuid, (id) =>
+	api.get<StaffingShortageDto[]>(`/api/vacations/${id}/staffing-impact`)
+);
 
 const FIELD_ERROR_PATHS = new Set([
 	'employeeId',

@@ -65,6 +65,12 @@ $env:TEST_DB_URL = 'jdbc:postgresql://localhost:5432/vacatime_test'
 .\gradlew.bat postgresTest
 ```
 
+Задержку одного запроса можно измерить скриптом `scripts/benchmark.sh` (p50 и p95 по 100 запросам):
+
+```sh
+VACATIME_ACCESS_TOKEN='<access token>' scripts/benchmark.sh /api/analytics/summary
+```
+
 Тесты покрывают JWT, refresh/logout, блокировку входа, временные пароли,
 права доступа, CRUD, бизнес-правила, фильтры, optimistic locking, заметки,
 массовые операции, CSV и аудит.
@@ -74,13 +80,17 @@ $env:TEST_DB_URL = 'jdbc:postgresql://localhost:5432/vacatime_test'
 Команды выполняются из `backend/`. Архив сохраняется в папке `backups/`,
 исключённой из Git:
 
-```powershell
-New-Item -ItemType Directory -Force .\backups | Out-Null
-docker compose exec -T postgres pg_dump -U vacatime -d vacatime -Fc -f /backups/vacatime.dump
+```sh
+mkdir -p backups
+docker compose exec -T postgres pg_dump -U vacatime -d vacatime -Fc > backups/vacatime.dump
 docker compose exec -T postgres createdb -U vacatime vacatime_restore
-docker compose exec -T postgres pg_restore -U vacatime -d vacatime_restore /backups/vacatime.dump
+docker compose exec -T postgres pg_restore -U vacatime -d vacatime_restore < backups/vacatime.dump
 docker compose exec -T postgres psql -U vacatime -d vacatime_restore -c "SELECT count(*) FROM vacations"
+docker compose exec -T postgres dropdb -U vacatime vacatime_restore
 ```
+
+`pg_dump` пишет архив в stdout, поэтому файл оказывается на хосте, а не внутри контейнера.
+В Windows PowerShell 5.1 перенаправление `>` портит двоичный архив: там используйте PowerShell 7.4+, Git Bash или WSL.
 
 Пример восстанавливает копию в отдельную локальную БД. В рабочей среде сначала
 выберите целевую БД и проверьте архив; не восстанавливайте поверх исходной базы.

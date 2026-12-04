@@ -5,9 +5,11 @@ import jakarta.validation.Valid
 import me.ultard.vacatime.dto.BulkRequest
 import me.ultard.vacatime.dto.BulkResult
 import me.ultard.vacatime.dto.PageResponse
+import me.ultard.vacatime.dto.StaffingShortageDto
 import me.ultard.vacatime.dto.VacationDto
 import me.ultard.vacatime.dto.VacationFilter
 import me.ultard.vacatime.dto.VacationRequest
+import me.ultard.vacatime.service.AvailabilityService
 import me.ultard.vacatime.service.VacationBulkService
 import me.ultard.vacatime.service.VacationService
 import org.springframework.data.domain.Sort
@@ -30,6 +32,7 @@ import java.util.UUID
 class VacationController(
     private val vacationService: VacationService,
     private val vacationBulkService: VacationBulkService,
+    private val availabilityService: AvailabilityService,
 ) {
     @GetMapping
     fun list(
@@ -44,6 +47,11 @@ class VacationController(
     fun get(
         @PathVariable id: UUID,
     ): VacationDto = vacationService.get(id)
+
+    @GetMapping("/{id}/staffing-impact")
+    fun staffingImpact(
+        @PathVariable id: UUID,
+    ): List<StaffingShortageDto> = availabilityService.approvalImpact(id)
 
     @PostMapping
     @PreAuthorize("hasAnyRole('EDITOR', 'ADMIN')")

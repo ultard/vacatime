@@ -15,3 +15,11 @@ databaseChangeLog:
             path: db/migration/002-demo-data.sql
             splitStatements: true
             stripComments: true
+  - changeSet:
+      id: 003-assignment-plan-date
+      author: vacatime
+      changes:
+        - sqlFile:
+            path: db/migration/003-assignment-plan-date.sql
+            splitStatements: true
+            stripComments: true

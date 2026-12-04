@@ -2,6 +2,7 @@ package me.ultard.vacatime.service
 
 import me.ultard.vacatime.dto.AnalyticsDto
 import me.ultard.vacatime.repository.VacationRepository
+import me.ultard.vacatime.repository.VacationSummaryGroup
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -11,26 +12,23 @@ class AnalyticsService(
     private val vacationRepository: VacationRepository,
 ) {
     fun summary(): AnalyticsDto {
-        val vacations = vacationRepository.findAll()
+        val groups = vacationRepository.summarize()
+        val totalCount = groups.sumOf { it.count }
+        val totalDays = groups.sumOf { it.totalDays }
+
         return AnalyticsDto(
-            totalCount = vacations.size.toLong(),
-            activeCount = vacations.count { !it.archived }.toLong(),
-            archivedCount = vacations.count { it.archived }.toLong(),
-            urgentCount = vacations.count { it.urgent }.toLong(),
-            averageDaysCount =
-                if (vacations.isEmpty()) 0.0 else vacations.map { it.daysCount }.average(),
-            byVacationType =
-                vacations
-                    .groupingBy { requireNotNull(it.vacationType).name }
-                    .eachCount()
-                    .mapValues { it.value.toLong() },
-            byStatus =
-                vacations.groupingBy { it.status.name }.eachCount().mapValues { it.value.toLong() },
-            byPriority =
-                vacations
-                    .groupingBy { it.priority.name }
-                    .eachCount()
-                    .mapValues { it.value.toLong() },
+            totalCount = totalCount,
+            activeCount = groups.filterNot { it.archived }.sumOf { it.count },
+            archivedCount = groups.filter { it.archived }.sumOf { it.count },
+            urgentCount = groups.filter { it.urgent }.sumOf { it.count },
+            averageDaysCount = if (totalCount == 0L) 0.0 else totalDays.toDouble() / totalCount,
+            byVacationType = groups.countBy { it.vacationTypeName },
+            byStatus = groups.countBy { it.status.name },
+            byPriority = groups.countBy { it.priority.name },
         )
     }
+
+    private fun List<VacationSummaryGroup>.countBy(
+        key: (VacationSummaryGroup) -> String,
+    ): Map<String, Long> = groupBy(key).mapValues { (_, groups) -> groups.sumOf { it.count } }
 }

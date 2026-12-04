@@ -44,11 +44,11 @@ class VacationCsvService(
         CSVPrinter(writer, format).use { printer ->
             for (vacation in vacationService.findAll(filter)) {
                 printer.printRecord(
-                    vacation.vacationNumber,
+                    vacation.vacationNumber.toSpreadsheetSafe(),
                     vacation.employee.id,
                     vacation.vacationType.id,
-                    vacation.title,
-                    vacation.description ?: "",
+                    vacation.title.toSpreadsheetSafe(),
+                    vacation.description.orEmpty().toSpreadsheetSafe(),
                     vacation.startDate,
                     vacation.endDate,
                     vacation.urgent,
@@ -85,7 +85,7 @@ class VacationCsvService(
                         throw ValidationException("At most 500 CSV rows can be imported at once")
                     }
                     val rowNumber = record.recordNumber.toInt() + 1
-                    val vacationNumber = record.get("vacationNumber")
+                    val vacationNumber = record.get("vacationNumber").fromSpreadsheetSafe()
                     try {
                         if (vacationNumber.isBlank() || vacationNumber.length > 80) {
                             throw ValidationException(
@@ -188,8 +188,8 @@ class VacationCsvService(
         VacationRequest(
             employeeId = UUID.fromString(record.get("employeeId")),
             vacationTypeId = UUID.fromString(record.get("vacationTypeId")),
-            title = record.get("title"),
-            description = record.get("description").ifBlank { null },
+            title = record.get("title").fromSpreadsheetSafe(),
+            description = record.get("description").fromSpreadsheetSafe().ifBlank { null },
             startDate = LocalDate.parse(record.get("startDate")),
             endDate = LocalDate.parse(record.get("endDate")),
             urgent = record.get("urgent").toBooleanStrict(),
@@ -215,3 +215,22 @@ class VacationCsvService(
             )
     }
 }
+
+/**
+ * Excel and LibreOffice run a cell that starts with one of these characters as a formula.
+ * Export prefixes such cells with an apostrophe, and import removes it again.
+ * Limit: a value that itself starts with an apostrophe followed by one of these characters loses the apostrophe.
+ */
+private val FORMULA_PREFIXES = setOf('=', '+', '-', '@', '\t', '\r')
+
+private fun String.toSpreadsheetSafe(): String =
+    if (firstOrNull() in
+        FORMULA_PREFIXES
+    ) {
+        "'$this"
+    } else {
+        this
+    }
+
+private fun String.fromSpreadsheetSafe(): String =
+    if (startsWith('\'') && getOrNull(1) in FORMULA_PREFIXES) substring(1) else this

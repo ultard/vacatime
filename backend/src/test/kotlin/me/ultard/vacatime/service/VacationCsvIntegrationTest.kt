@@ -6,6 +6,7 @@ import me.ultard.vacatime.dto.ImportPreviewResult
 import me.ultard.vacatime.dto.ImportRequest
 import me.ultard.vacatime.support.ApiIntegrationTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
@@ -53,6 +54,43 @@ class VacationCsvIntegrationTest : ApiIntegrationTest() {
                 postJson("/api/vacations/import/preview", request, editor).andExpect(status().isOk),
             )
         assertEquals(1, stalePreview.invalidRows.size)
+    }
+
+    @Test
+    fun `export neutralizes spreadsheet formulas and import restores the original text`() {
+        val editor = createUser()
+        val title = "=HYPERLINK(\"http://example.com\")"
+        createVacation(editor, vacationRequest(editor).copy(title = title))
+
+        val csv =
+            mockMvc
+                .perform(
+                    get("/api/vacations/export")
+                        .header("Authorization", authorization(editor))
+                        .param("employeeId", editor.id.toString()),
+                ).andExpect(status().isOk)
+                .andReturn()
+                .response
+                .contentAsString
+
+        assertTrue(csv.contains("\"'=HYPERLINK("), csv)
+
+        val preview =
+            response<ImportPreviewResult>(
+                postJson(
+                    "/api/vacations/import/preview",
+                    ImportRequest(csv, ImportMode.UPSERT_BY_VACATION_NUMBER),
+                    editor,
+                ).andExpect(status().isOk),
+            )
+
+        assertEquals(
+            title,
+            preview.validRows
+                .single()
+                .request
+                ?.title,
+        )
     }
 
     @Test

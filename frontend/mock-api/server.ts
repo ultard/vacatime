@@ -336,6 +336,30 @@ route('POST', '/api/vacations/import/apply', (ctx) => {
 	return { successfulIds, errors };
 }, 'editor');
 route('GET', '/api/vacations/{id}', (_, [id]) => vacationDto(findVacation(id)));
+route('GET', '/api/vacations/{id}/staffing-impact', (_, [id]) => {
+	const vacation = findVacation(id);
+	const from = vacation.startDate > today() ? vacation.startDate : today();
+	const isAwayApproved = (employeeId: string, date: string) =>
+		state.vacations.some(
+			(v) => v.id !== vacation.id && v.employeeId === employeeId && v.status === 'APPROVED' && v.startDate <= date && v.endDate >= date
+		);
+	return state.plans
+		.filter((p) => p.date >= from && p.date <= vacation.endDate && p.employeeIds.includes(vacation.employeeId))
+		.map((plan) => {
+			const department = state.departments.find((d) => d.shifts.some((s) => s.id === plan.shiftId));
+			const shift = department?.shifts.find((s) => s.id === plan.shiftId);
+			const availableBefore = plan.employeeIds.filter((e) => !isAwayApproved(e, plan.date)).length;
+			return {
+				date: plan.date,
+				departmentName: department?.name ?? '',
+				shiftName: shift?.name ?? '',
+				minimumStaff: plan.minimumStaff,
+				availableBefore,
+				availableAfter: availableBefore - 1
+			};
+		})
+		.filter((shortage) => shortage.availableAfter < shortage.minimumStaff);
+});
 
 function createVacation(ctx: Ctx, body: Json, number?: string) {
 	requireBody(body, ['employeeId', 'vacationTypeId', 'title', 'startDate', 'endDate']);

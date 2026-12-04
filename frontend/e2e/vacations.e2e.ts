@@ -1,4 +1,5 @@
 import { apiToken, expect, loginAs, MOCK, nextMonthDay, pickRange, test } from './helpers.ts';
+import { fixtures, TYPES } from '../mock-api/fixtures.ts';
 
 test.describe('vacation list', () => {
 	test('filters through presets, search and the URL', async ({ page }) => {
@@ -133,6 +134,38 @@ test.describe('vacation editing', () => {
 		await expect(page.getByText('Отпуск в архиве')).toBeVisible();
 		await page.getByRole('button', { name: 'Восстановить' }).click();
 		await expect(page.getByText('Отпуск в архиве')).toHaveCount(0);
+	});
+
+	test('warns before approving a vacation that leaves a shift short', async ({ page, request }) => {
+		const state = fixtures();
+		const isFree = (employeeId: string, date: string) =>
+			!state.vacations.some((v) => v.employeeId === employeeId && v.startDate <= date && v.endDate >= date);
+		const plan = state.plans.find((p) => p.date > state.plans[0].date && isFree(p.employeeIds[0], p.date));
+		if (!plan) throw new Error('Fixtures have no planned shift with a free employee');
+
+		const token = await apiToken(request);
+		const created = await request.post(`${MOCK}/api/vacations`, {
+			headers: { Authorization: `Bearer ${token}` },
+			data: {
+				employeeId: plan.employeeIds[0],
+				vacationTypeId: TYPES.annual,
+				title: 'Отпуск в смену',
+				startDate: plan.date,
+				endDate: plan.date,
+				status: 'PENDING'
+			}
+		});
+		const vacation = await created.json();
+
+		await loginAs(page, 'editor');
+		await page.goto(`/vacations/${vacation.id}`);
+		await page.getByRole('button', { name: 'Согласовать' }).click();
+
+		const dialog = page.getByRole('alertdialog');
+		await expect(dialog.getByText('Смены останутся без минимума')).toBeVisible();
+		await expect(dialog.getByText(/1 из 2/)).toBeVisible();
+		await dialog.getByRole('button', { name: 'Всё равно согласовать' }).click();
+		await expect(page.getByText('Статус: Согласован')).toBeVisible();
 	});
 
 	test('detects a concurrent edit and lets the user overwrite', async ({ page, request }) => {

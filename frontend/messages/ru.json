@@ -522,5 +522,9 @@
 	"vf_type_inactive": "(отключён)",
 	"vf_urgent": "Срочный отпуск",
 	"vf_urgent_hint": "Срочные получают высокий приоритет",
-	"yes": "Да"
+	"yes": "Да",
+	"vd_shortage_title": "Смены останутся без минимума",
+	"vd_shortage_description": "Если согласовать этот отпуск, людей останется меньше минимума. {shifts}.",
+	"vd_shortage_shift": "{date}, {department} / {shift}: {available} из {minimum}",
+	"vd_approve_anyway": "Всё равно согласовать"
 }

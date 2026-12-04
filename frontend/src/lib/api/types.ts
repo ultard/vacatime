@@ -176,6 +176,16 @@ export interface ShiftDayAvailabilityDto {
 	forecastShortage: boolean | null;
 }
 
+/** A planned shift that would fall below its minimum staff if a vacation were approved. */
+export interface StaffingShortageDto {
+	date: string;
+	departmentName: string;
+	shiftName: string;
+	minimumStaff: number;
+	availableBefore: number;
+	availableAfter: number;
+}
+
 export interface ShiftAvailabilityDto {
 	id: string;
 	name: string;

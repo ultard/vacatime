@@ -103,3 +103,11 @@ test.describe('without JavaScript', () => {
 		await expect(page).toHaveURL(/\/vacations$/);
 	});
 });
+
+test('pages forbid framing by other sites', async ({ request }) => {
+	const response = await request.get('/login');
+
+	expect(response.headers()['x-frame-options']).toBe('DENY');
+	expect(response.headers()['content-security-policy']).toBe("frame-ancestors 'none'");
+	expect(response.headers()['x-content-type-options']).toBe('nosniff');
+});

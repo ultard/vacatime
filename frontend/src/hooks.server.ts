@@ -10,6 +10,14 @@ import { guard } from '#lib/server/guard.ts';
 
 const CORRELATION_RE = /^[a-zA-Z0-9._-]{1,100}$/;
 
+// No script-src policy yet: mode-watcher injects an inline theme script that would need a hash.
+const SECURITY_HEADERS = {
+	'Content-Security-Policy': "frame-ancestors 'none'",
+	'X-Frame-Options': 'DENY',
+	'X-Content-Type-Options': 'nosniff',
+	'Referrer-Policy': 'same-origin'
+};
+
 const i18n: Handle = ({ event, resolve }) =>
 	paraglideMiddleware(event.request, ({ locale }) =>
 		resolve(event, {
@@ -36,6 +44,8 @@ const session: Handle = async ({ event, resolve }) => {
 
 	const response = await resolve(event);
 	response.headers.set('X-Correlation-ID', event.locals.correlationId);
+
+	for (const [name, value] of Object.entries(SECURITY_HEADERS)) response.headers.set(name, value);
 	return response;
 };
 
